@@ -120,7 +120,9 @@ async def main(args) -> int:
         for ticker in tickers:
             row = cached.get(ticker)
             try:
-                cik = (row or {}).get("cik") or await analyzer.lookup_cik(client, ticker)
+                # A pinned CIK wins over the cached one, which may predate the pin.
+                cik = (analyzer.INTERVAL_TICKER_CIK.get(ticker) or (row or {}).get("cik")
+                       or await analyzer.lookup_cik(client, ticker))
                 if not cik:
                     raise RuntimeError("CIK not found on SEC EDGAR")
                 subs = await analyzer.get_submissions(client, cik)

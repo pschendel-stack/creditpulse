@@ -16,6 +16,39 @@ class BdcIxbrlParserTests(unittest.TestCase):
         self.assertEqual(parsed["name"], "Phathom Pharmaceuticals, Inc.")
         self.assertIn("Senior Secured", parsed["type"])
 
+    def test_domain_parser_handles_blackrock_run_on_format(self):
+        # BlackRock Private Credit Fund: no delimiters, "Instrument" label and a
+        # "Total Coupon" rate that must not mark the row as a total.
+        from api.analyze import _is_bdc_ixbrl_aggregate_domain
+        parsed = _parse_bdc_ixbrl_investment_domain(
+            "Debt Investments Aerospace and Defense Bleriot US Bidco Inc. Instrument "
+            "First Lien Term Loan Ref SOFR(Q) Floor —% Spread 2.25% Total Coupon 6.32% "
+            "Maturity 10/31/2030"
+        )
+        self.assertEqual(parsed["name"], "Bleriot US Bidco Inc.")
+        self.assertEqual(parsed["type"], "Debt Investments - First Lien Term Loan")
+        self.assertFalse(_is_bdc_ixbrl_aggregate_domain(parsed))
+
+        parsed = _parse_bdc_ixbrl_investment_domain(
+            "Debt Investments Diversified Consumer Services Fusion Holding Corp. (Finalsite) "
+            "First Lien Revolver Ref(B) SOFR(Q) Floor 0.75% Spread 6.25% Total Coupon 10.32% "
+            "Maturity 9/15/2028"
+        )
+        self.assertEqual(parsed["name"], "Fusion Holding Corp. (Finalsite)")
+        self.assertFalse(_is_bdc_ixbrl_aggregate_domain(parsed))
+
+        parsed = _parse_bdc_ixbrl_investment_domain(
+            "Debt Investments Healthcare Providers and Services Pareto Health Intermediate "
+            "Holdings Inc Instrument First Lien Term Loan Ref SOFR(Q) Spread 5.00% "
+            "Total Coupon 9.07% Maturity 6/1/2030"
+        )
+        self.assertEqual(parsed["name"], "Pareto Health Intermediate Holdings Inc")
+
+    def test_real_total_rows_still_flagged(self):
+        from api.analyze import _is_bdc_ixbrl_aggregate_domain
+        parsed = _parse_bdc_ixbrl_investment_domain("Debt Investments Total Aerospace and Defense")
+        self.assertTrue(_is_bdc_ixbrl_aggregate_domain(parsed))
+
     def test_domain_parser_drops_other_prefix_before_borrower(self):
         parsed = _parse_bdc_ixbrl_investment_domain(
             "Debt Investments, Healthcare Services, Other, Marathon Health, LLC, "
