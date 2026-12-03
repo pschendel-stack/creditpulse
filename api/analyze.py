@@ -3018,6 +3018,9 @@ async def analyze(
             "realized_losses":   realized_losses,
             "credit_score":      credit_score,
             "leverage":          leverage,
+            # Report date of the newest filing analysed (NPORT-P or 10-Q/10-K);
+            # the scheduled cache re-warm compares it with SEC to spot new quarters.
+            "latest_period":    filings[-1]["period"] if filings else None,
             "cached":           False,
         }
 

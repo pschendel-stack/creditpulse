@@ -1,8 +1,9 @@
 name: BDC Value Map refresh
 
 # Daily: recompute any BDC that has filed a new 10-Q/10-K since its stored
-# snapshot, and update prices for the rest. Quarterly updates happen on their
-# own as filings land; a red run means a ticker failed (see the run summary).
+# snapshot, and update prices for the rest; then recompute any cached fund
+# (interval funds etc.) with a newer NPORT-P or 10-Q/10-K. Quarterly updates
+# happen on their own as filings land; a red run means a ticker failed.
 on:
   schedule:
     - cron: "23 11 * * *"   # 11:23 UTC daily, after the prior day's EDGAR filings
@@ -20,6 +21,11 @@ on:
         description: "Report what would be refreshed; write nothing"
         type: boolean
         default: false
+      scope:
+        description: "What to refresh"
+        type: choice
+        options: [all, bdcs, funds]
+        default: all
 
 concurrency:
   group: bdc-refresh
@@ -46,6 +52,7 @@ jobs:
         run: uv run --with pytest python -m pytest -q
 
       - name: Refresh BDC Value Map
+        if: ${{ inputs.scope != 'funds' }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
@@ -62,3 +69,22 @@ jobs:
           [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
           [ -n "$INPUT_TICKERS" ] && args+=(--tickers "$INPUT_TICKERS")
           uv run python scripts/refresh_bdc_value_map.py "${args[@]}"
+
+      # Interval funds and other looked-up tickers live in analysis_cache.
+      # Runs even if the BDC step failed, so one bad BDC can't hold funds back.
+      - name: Re-warm fund analysis cache
+        if: ${{ !cancelled() && inputs.scope != 'bdcs' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          VERCEL: "1"
+          INPUT_FORCE: ${{ inputs.force }}
+          INPUT_TICKERS: ${{ inputs.tickers }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          [ "$INPUT_FORCE" = "true" ] && args+=(--force)
+          [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
+          # BDC-universe tickers in the subset are skipped by this script.
+          [ -n "$INPUT_TICKERS" ] && args+=(--tickers "$INPUT_TICKERS")
+          uv run python scripts/rewarm_analysis_cache.py "${args[@]}"
