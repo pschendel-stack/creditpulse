@@ -82,6 +82,7 @@ def write_summary(results: list, failures: list):
         "## Fund analysis cache re-warm", "",
         f"Recomputed: **{sum(1 for r in results if r['mode'] == 'recomputed')}** · "
         f"current: **{sum(1 for r in results if r['mode'] == 'current')}** · "
+        f"retired: **{sum(1 for r in results if r['mode'].startswith('retired'))}** · "
         f"failures: **{len(failures)}**", "",
         "| Ticker | Type | Mode | Latest filing | Score | Seconds |",
         "|---|---|---|---|---|---|",
@@ -119,7 +120,9 @@ async def main(args) -> int:
         for ticker in tickers:
             row = cached.get(ticker)
             try:
-                cik = (row or {}).get("cik") or await analyzer.lookup_cik(client, ticker)
+                # A pinned CIK wins over the cached one, which may predate the pin.
+                cik = (analyzer.INTERVAL_TICKER_CIK.get(ticker) or (row or {}).get("cik")
+                       or await analyzer.lookup_cik(client, ticker))
                 if not cik:
                     raise RuntimeError("CIK not found on SEC EDGAR")
                 subs = await analyzer.get_submissions(client, cik)
@@ -143,6 +146,12 @@ async def main(args) -> int:
                     "seconds": round(time.monotonic() - started),
                 })
             except Exception as exc:
+                if getattr(exc, "status_code", None) == 404:
+                    # Renamed, merged or deregistered tickers (e.g. ORCC -> OBDC)
+                    # linger in the cache; nothing to refresh, not a failure.
+                    print(f"  - {ticker}: no longer on SEC EDGAR; skipped")
+                    results.append({"ticker": ticker, "mode": "retired (not on EDGAR)"})
+                    continue
                 detail = getattr(exc, "detail", None) or str(exc)
                 error = f"{type(exc).__name__}: {detail}"
                 print(f"  ! {ticker}: {error}")

@@ -144,6 +144,8 @@ INTERVAL_TICKER_CIK = {
     # Resolves without the pin; listed here so the full-universe re-warm, which
     # sweeps this dict, keeps it refreshed.
     "GCRED": "0001930087",  # Golub Capital Private Credit Fund (non-traded BDC)
+    # EDGAR no longer maps OTIC; the fund files under this CIK.
+    "OTIC":  "0001869453",  # Blue Owl Technology Income Corp. (non-traded BDC)
     "CELFX": "0001842754",
     "PFLEX": "0001688554",
     "PFFLX": "0001688554",
@@ -327,6 +329,12 @@ async def lookup_cik(client: httpx.AsyncClient, ticker: str) -> Optional[str]:
     known = universe_by_ticker().get(ticker)
     if known and known.get("cik"):
         return str(known["cik"]).zfill(10)
+
+    # All digits: the user entered a CIK directly (e.g. a non-traded fund with
+    # no ticker). EDGAR's company browser used to resolve these but now
+    # returns HTTP 400; get_submissions validates that the CIK exists.
+    if ticker.isdigit():
+        return ticker.zfill(10)
 
     # Closed-end interval-fund tickers are usually 5 characters ending in X.
     # Prefer EDGAR full-text entity matches before the company browser, which
@@ -721,6 +729,43 @@ IXBRL_SECURITY_DESCRIPTOR_ANY_RE = re.compile(
 )
 
 
+# GICS industries (plus common spelling variants) that run-on investment
+# identifiers prefix to the borrower name; see _parse_bdc_ixbrl_investment_domain.
+GICS_INDUSTRIES = [
+    "Energy Equipment and Services", "Oil, Gas and Consumable Fuels", "Chemicals",
+    "Construction Materials", "Containers and Packaging", "Metals and Mining",
+    "Paper and Forest Products", "Forest Products", "Aerospace and Defense", "Building Products",
+    "Construction and Engineering", "Electrical Equipment", "Industrial Conglomerates",
+    "Machinery", "Trading Companies and Distributors", "Commercial Services and Supplies",
+    "Professional Services", "Air Freight and Logistics", "Passenger Airlines", "Airlines",
+    "Marine Transportation", "Ground Transportation", "Road and Rail",
+    "Transportation Infrastructure", "Automobile Components", "Auto Components", "Automobiles",
+    "Household Durables", "Leisure Products", "Textiles, Apparel and Luxury Goods",
+    "Hotels, Restaurants and Leisure", "Diversified Consumer Services", "Distributors",
+    "Broadline Retail", "Specialty Retail", "Consumer Staples Distribution and Retail",
+    "Food and Staples Retailing", "Beverages", "Food Products", "Tobacco",
+    "Household Products", "Personal Care Products", "Personal Products",
+    "Health Care Equipment and Supplies", "Healthcare Equipment and Supplies",
+    "Health Care Providers and Services", "Healthcare Providers and Services",
+    "Health Care Technology", "Healthcare Technology", "Biotechnology", "Pharmaceuticals",
+    "Life Sciences Tools and Services", "Banks", "Financial Services",
+    "Diversified Financial Services", "Consumer Finance", "Capital Markets",
+    "Mortgage Real Estate Investment Trusts (REITs)", "Insurance",
+    "IT Services", "Software", "Communications Equipment",
+    "Technology Hardware, Storage and Peripherals",
+    "Electronic Equipment, Instruments and Components",
+    "Semiconductors and Semiconductor Equipment", "Diversified Telecommunication Services",
+    "Wireless Telecommunication Services", "Media", "Entertainment",
+    "Interactive Media and Services", "Electric Utilities", "Gas Utilities",
+    "Multi-Utilities", "Water Utilities",
+    "Independent Power and Renewable Electricity Producers",
+    "Diversified REITs", "Industrial REITs", "Office REITs", "Residential REITs",
+    "Retail REITs", "Specialized REITs", "Health Care REITs",
+    "Real Estate Management and Development",
+]
+GICS_INDUSTRIES_LONGEST_FIRST = sorted(GICS_INDUSTRIES, key=len, reverse=True)
+
+
 def _parse_bdc_ixbrl_investment_domain(domain: str) -> dict:
     """Parse InvestmentIdentifierAxis text into a borrower name and type.
 
@@ -733,6 +778,7 @@ def _parse_bdc_ixbrl_investment_domain(domain: str) -> dict:
     raw = re.sub(r'\s+', ' ', domain or '').strip()
     raw = re.sub(r'^Investment, Identifier \[Domain\]:\s*', '', raw, flags=re.IGNORECASE)
     raw = re.sub(r'\s*\(\d+\)\s*$', '', raw).strip()
+    raw = raw.strip('"“”').strip()
 
     # GSBD / newer Workiva-style format:
     #   "Investment Debt Investments - 233.2% United States - 220.5% 1st Lien/
@@ -785,6 +831,42 @@ def _parse_bdc_ixbrl_investment_domain(domain: str) -> dict:
         borrower = ' - '.join(name_parts).strip() or (hyphen_parts[start] if len(hyphen_parts) > start else raw)
         itype = ' - '.join([hyphen_parts[0]] + rest[:2]) if rest else hyphen_parts[0]
         return {"name": borrower, "type": itype, "raw": raw, "parts": hyphen_parts}
+
+    # Run-on format (BlackRock Private Credit Fund and peers): no commas or
+    # hyphens between levels, e.g.
+    #   "Debt Investments Aerospace and Defense Bleriot US Bidco Inc. Instrument
+    #    First Lien Term Loan Ref SOFR(Q) Floor —% Spread 2.25% Total Coupon
+    #    6.32% Maturity 10/31/2030"
+    # Without this branch the whole string — starting "Debt Investments" — was
+    # taken as the name and every position was dropped as an aggregate row
+    # (BlackRock: 1 of ~570 holdings parsed). The borrower ends at "Instrument"
+    # or the first security descriptor; the GICS industry prefix is stripped.
+    run_on = re.match(r'^((?:debt|equity|warrant|preferred|common)\s+investments?)\s+(?![,\-–])(.+)$',
+                      raw, re.IGNORECASE)
+    if run_on and re.search(r'\bInstrument\b|\bMaturity\s+\d|\bTotal Coupon\b', raw, re.IGNORECASE):
+        category, body = run_on.group(1), run_on.group(2)
+        cut = len(body)
+        im = re.search(r'\bInstrument\b', body)
+        if im:
+            cut = im.start()
+        else:
+            for pat in (IXBRL_SECURITY_DESCRIPTOR_RE.pattern.replace('^', r'\b', 1),
+                        r'\b(?:Ref|Spread|Total Coupon|Maturity)\b'):
+                dm = re.search(pat, body, re.IGNORECASE)
+                if dm and dm.start() > 0:
+                    cut = min(cut, dm.start())
+        head = body[:cut].strip(" ,-–")
+        lowered = head.lower()
+        for industry in GICS_INDUSTRIES_LONGEST_FIRST:
+            if lowered.startswith(industry.lower() + " "):
+                head = head[len(industry):].strip()
+                break
+        tail = re.sub(r'^Instrument\s+', '', body[cut:].strip(), flags=re.IGNORECASE)
+        tm = re.search(r'\b(?:Ref|Spread|Total Coupon|Maturity|Floor)\b', tail)
+        descriptor = (tail[:tm.start()] if tm else tail).strip(" ,-–")
+        if head:
+            itype = " - ".join(p for p in (category, descriptor) if p)
+            return {"name": head, "type": itype, "raw": raw, "parts": [head]}
 
     # Inline-label format (Apollo Debt Solutions and peers): the schedule packs
     # everything into one string with keyword labels instead of delimiters, e.g.
@@ -883,7 +965,8 @@ def _is_bdc_ixbrl_aggregate_domain(parsed: dict) -> bool:
     name = re.sub(r'\s+', ' ', parsed.get("name", "")).strip()
     if not raw:
         return True
-    if re.search(r'\b(?:total|subtotal)\b', raw, re.IGNORECASE):
+    # "Total Coupon 6.32%" is a rate label on real positions (BlackRock), not a total row.
+    if re.search(r'\b(?:total|subtotal)\b(?!\s+(?:coupon|rate|interest))', raw, re.IGNORECASE):
         return True
     if re.match(r'^(?:investments?|investment fund)(?:\s|\(|$)', name, re.IGNORECASE):
         return True
