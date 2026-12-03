@@ -328,6 +328,12 @@ async def lookup_cik(client: httpx.AsyncClient, ticker: str) -> Optional[str]:
     if known and known.get("cik"):
         return str(known["cik"]).zfill(10)
 
+    # All digits: the user entered a CIK directly (e.g. a non-traded fund with
+    # no ticker). EDGAR's company browser used to resolve these but now
+    # returns HTTP 400; get_submissions validates that the CIK exists.
+    if ticker.isdigit():
+        return ticker.zfill(10)
+
     # Closed-end interval-fund tickers are usually 5 characters ending in X.
     # Prefer EDGAR full-text entity matches before the company browser, which
     # often resolves these share classes to an unrelated registrant trust.

@@ -41,6 +41,13 @@ class CikLookupTests(unittest.TestCase):
         self.assertEqual(analyze.cik_from_company_tickers(payload, "GLAD"), "0001143513")
         self.assertIsNone(analyze.cik_from_company_tickers(payload, "ZZZZ"))
 
+    def test_numeric_input_is_treated_as_cik_without_network(self):
+        async def run(value):
+            async with _client_failing_all_requests() as client:
+                return await analyze.lookup_cik(client, value)
+        self.assertEqual(asyncio.run(run("1725472")), "0001725472")
+        self.assertEqual(asyncio.run(run("0002052250")), "0002052250")
+
     def test_company_tickers_used_for_tickers_outside_universe(self):
         def handler(request):
             if request.url.path == "/files/company_tickers.json":
