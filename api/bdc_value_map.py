@@ -39,7 +39,14 @@ def value_map_snapshot_from_analysis(universe_row: dict, analysis: dict, market:
     leverage = analysis.get("leverage") or {}
     obs = score.get("observations") or {}
     latest_leverage = leverage.get("latest") or {}
+    # Prefer NAV/share as the BDC reports it (us-gaap:NetAssetValuePerShare).
+    # The net-assets / shares-outstanding fallback below uses a share count
+    # dated after the quarter-end and can drift several percent (PSEC: $5.16
+    # computed vs $5.36 reported for 2026-09-30).
+    nav_hist = analysis.get("nav_history") or {}
+    reported_nav = (nav_hist.get("latestQuarterEnd") or {}) if nav_hist.get("source") == "sec" else {}
     nav_per_share = _first_number(
+        reported_nav.get("nav"),
         (analysis.get("valuation_metrics") or {}).get("latestNavPerShare"),
         market.get("navPerShare"),
     )
@@ -77,7 +84,12 @@ def value_map_snapshot_from_analysis(universe_row: dict, analysis: dict, market:
         "marketDataAsOf": market.get("timestamp"),
         "marketRefreshedAt": now,
         "latestNavPerShare": nav_per_share,
-        "navQuarterEndDate": (analysis.get("valuation_metrics") or {}).get("navQuarterEndDate"),
+        "navQuarterEndDate": reported_nav.get("date")
+            or (analysis.get("valuation_metrics") or {}).get("navQuarterEndDate"),
+        "navPerShareSource": "reported" if reported_nav.get("nav") is not None else "computed",
+        # First to last of the (up to) six reported quarter-ends.
+        "navChange6qPct": nav_hist.get("changeQuartersPct") if reported_nav else None,
+        "navQuartersCount": len(nav_hist.get("quarterEnd") or []) if reported_nav else 0,
         "actualPriceToNav": price_to_nav,
         "discountPremiumToNav": discount_premium,
         "equityMarketCapitalization": market_cap,
