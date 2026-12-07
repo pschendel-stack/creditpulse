@@ -37,6 +37,7 @@ from api.bdc_value_map import (
     value_map_snapshot_from_analysis,
 )
 from api.market_data import get_market_data_provider
+from api.nav_history import get_nav_history, is_stale as is_nav_stale
 
 # ─── APP ───────────────────────────────────────────────────────────────────────
 
@@ -2914,6 +2915,12 @@ async def analyze(
             cached = await cache_get(client, ticker)
             if cached:
                 cached["cached"] = True
+                # NAV history is cheap to fetch: fill it in for entries cached
+                # before it existed, and keep interval funds' daily NAV current.
+                # Not written back, so the analysis cache's TTL is unaffected.
+                if is_nav_stale(cached.get("nav_history")):
+                    cached["nav_history"] = await get_nav_history(
+                        client, ticker, cached.get("cik") or "", cached.get("fund_type") or "bdc")
                 return cached
 
         # 2. CIK lookup
@@ -3104,6 +3111,7 @@ async def analyze(
             # Report date of the newest filing analysed (NPORT-P or 10-Q/10-K);
             # the scheduled cache re-warm compares it with SEC to spot new quarters.
             "latest_period":    filings[-1]["period"] if filings else None,
+            "nav_history":      await get_nav_history(client, ticker, cik, fund_type),
             "cached":           False,
         }
 

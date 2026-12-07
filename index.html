@@ -249,6 +249,28 @@
   }
   .bucket-chart-wrap { height: 360px; }
   .chart-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 16px; }
+  .nav-layout { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; }
+  .nav-hero-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .nav-hero-value { font-family: var(--font-serif); font-size: 40px; font-weight: 600; line-height: 1.1; margin: 4px 0 10px; }
+  .nav-chg { font-size: 13px; line-height: 1.6; }
+  .nav-chg strong { font-weight: 700; }
+  .nav-down { color: var(--danger); }
+  .nav-up { color: var(--ok); }
+  .nav-hero-sub { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
+  .nav-chart-wrap { position: relative; height: 240px; }
+  .nav-key { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 16px; }
+  .nav-key i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+  .nav-key .ln { width: 16px; height: 2px; background: var(--accent); }
+  .nav-key .dt { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); border: 2px solid #fff; }
+  table.nav-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 14px; }
+  table.nav-table th, table.nav-table td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.nav-table th { font-size: 10.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  table.nav-table th:first-child, table.nav-table td:first-child { text-align: left; }
+  .nav-source { font-size: 11.5px; color: var(--muted); margin-top: 12px; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .nav-layout { grid-template-columns: 1fr; gap: 12px; }
+    .nav-table-wrap { overflow-x: auto; }
+  }
   .position-scatter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 10px; }
   .position-scatter-meta { font-size: 12px; color: var(--muted); }
   .position-legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; font-size: 11px; color: var(--muted); }
@@ -942,7 +964,7 @@ function formatValueMapTimestamp(value) {
 }
 
 async function downloadPDF() {
-  [scoreChartInst, positionScatterChartInst, maturityChartInst, stressChartInst, nearparChartInst, realizedLossChartInst, cumRealizedChartInst, leverageChartInst]
+  [scoreChartInst, navChartInst, positionScatterChartInst, maturityChartInst, stressChartInst, nearparChartInst, realizedLossChartInst, cumRealizedChartInst, leverageChartInst]
     .filter(Boolean)
     .forEach(chart => chart.update('none'));
   await nextPaint();
@@ -992,7 +1014,7 @@ async function downloadPDF() {
 }
 
 // ── RENDER ──────────────────────────────────────────────────────────────────
-let scoreChartInst = null, positionScatterChartInst = null, maturityChartInst = null, stressChartInst = null, nearparChartInst = null, realizedLossChartInst = null, cumRealizedChartInst = null, leverageChartInst = null, valueMapChartInst = null;
+let navChartInst = null, scoreChartInst = null, positionScatterChartInst = null, maturityChartInst = null, stressChartInst = null, nearparChartInst = null, realizedLossChartInst = null, cumRealizedChartInst = null, leverageChartInst = null, valueMapChartInst = null;
 
 function renderResults(d) {
   if (isValueMapRoute() || activePage !== 'analyze') {
@@ -1076,6 +1098,8 @@ function renderResults(d) {
   </div>
   </div>
 
+  ${renderNavSection(d.nav_history, d)}
+
   ${renderLeverageSection(lev)}
 
   ${renderPositionScatterSection(ps)}
@@ -1126,6 +1150,7 @@ function renderResults(d) {
   bucketMode = '%';
   maturityMode = 'mv';
   renderBucketCharts(b, qtrs);
+  renderNavChart(d.nav_history);
   renderLeverageChart(lev);
   renderPositionScatterChart(ps);
   renderMaturityChart(mp);
@@ -1281,6 +1306,7 @@ const VALUE_MAP_COLUMNS = [
   { label: 'Δ', value: r => r.scoreChange },
   { label: 'Price', value: r => r.stockPrice },
   { label: 'NAV/sh', value: r => r.latestNavPerShare },
+  { label: 'NAV Δ 6Q', value: r => r.navChange6qPct },
   { label: 'P/NAV', value: r => r.actualPriceToNav },
   { label: 'Disc./Prem.', value: r => r.discountPremiumToNav },
   { label: 'Peer-implied', value: r => r.peerImpliedPriceToNav },
@@ -1330,7 +1356,10 @@ function renderValueMapTable(rows) {
       <td>${fmtNum(r.currentCreditPulseScore, 0)}</td>
       <td>${formatScoreChange(r.scoreChange)}</td>
       <td>${fmtCurrency(r.stockPrice)}</td>
-      <td>${fmtCurrency(r.latestNavPerShare)}</td>
+      <td title="${r.navPerShareSource === 'reported'
+        ? `As reported for the quarter ended ${r.navQuarterEndDate || 'latest'}`
+        : 'Estimated: net assets ÷ shares outstanding (no reported NAV/share yet)'}">${fmtCurrency(r.latestNavPerShare)}${r.navPerShareSource === 'computed' && isFiniteNumber(r.latestNavPerShare) ? '*' : ''}</td>
+      <td title="${isFiniteNumber(r.navChange6qPct) ? `NAV/share change over the last ${r.navQuartersCount || 6} reported quarter-ends` : ''}">${fmtNavPct(r.navChange6qPct)}</td>
       <td>${fmtMultiple(r.actualPriceToNav)}</td>
       <td>${fmtPctDecimal(r.discountPremiumToNav)}</td>
       <td>${fmtMultiple(r.peerImpliedPriceToNav)}</td>
@@ -1341,7 +1370,7 @@ function renderValueMapTable(rows) {
     </tr>`).join('');
   return `<table class="value-map">
     <thead><tr>${header}</tr></thead>
-    <tbody>${body || '<tr><td colspan="14" style="text-align:left;color:var(--muted)">No BDC rows available.</td></tr>'}</tbody>
+    <tbody>${body || '<tr><td colspan="15" style="text-align:left;color:var(--muted)">No BDC rows available.</td></tr>'}</tbody>
   </table>`;
 }
 
@@ -1573,6 +1602,178 @@ function renderCreditScoreChart(score) {
         },
       },
     },
+  });
+}
+
+// ─── NAV per share ──────────────────────────────────────────────────────────
+// BDCs: quarterly NAV/share as reported in 10-Q/10-K (SEC XBRL).
+// Interval funds: daily NAV for the searched share class (Nasdaq), with
+// quarter-end points. Hidden entirely when no source has data.
+function fmtNavPct(v) {
+  if (!isFiniteNumber(v)) return '—';
+  const s = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%';
+  const cls = v < 0 ? 'nav-down' : v > 0 ? 'nav-up' : '';
+  return cls ? `<span class="${cls}">${s}</span>` : s;
+}
+
+function fmtNavDate(iso, opts = { month: 'short', day: 'numeric', year: 'numeric' }) {
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { ...opts, timeZone: 'UTC' });
+}
+
+function renderNavSection(nav, d) {
+  if (!nav || !Array.isArray(nav.quarterEnd) || nav.quarterEnd.length < 2) return '';
+  const q = nav.quarterEnd, first = q[0], lastQ = q[q.length - 1];
+  const daily = nav.frequency === 'daily';
+  const latest = nav.latest || lastQ;
+  const label = daily ? `Latest NAV / share${nav.shareClass && /class\s+\w+/i.test(nav.shareClass)
+    ? ' · ' + nav.shareClass.match(/class\s+\w+/i)[0] : ''}` : 'Latest NAV / share';
+  const recent = `<strong>${fmtNavPct(nav.changeRecentPct)}</strong> ` + (daily
+    ? `since ${fmtNavDate(lastQ.date, { month: 'short', day: 'numeric' })}` : 'vs prior quarter');
+  const windowLine = daily
+    ? `<strong>${fmtNavPct(nav.changeWindowPct)}</strong> since ${fmtNavDate(first.date)}`
+    : `<strong>${fmtNavPct(nav.changeQuartersPct)}</strong> over ${q.length} quarters`;
+  const declines = nav.consecutiveQuarterlyDeclines || 0;
+  const sub = daily
+    ? `Daily NAV as of ${fmtNavDate(latest.date)}<br>Price excludes distributions paid`
+    : `Quarter ended ${fmtNavDate(lastQ.date)}${declines >= 2 ? `<br>Down ${declines} consecutive quarters` : ''}`;
+  const source = daily
+    ? `Source: daily NAV for ${d.ticker}${nav.shareClass ? ' (' + nav.shareClass + ')' : ''} from Nasdaq Fund Network. NAV declines on each distribution date, so NAV change understates total return.`
+    : `Source: NAV per share as reported in ${d.fund_name}'s 10-Q/10-K filings (SEC XBRL, us-gaap:NetAssetValuePerShare).`;
+
+  return `
+  <div class="section">
+    <div class="section-title">NAV per Share</div>
+    <div class="nav-layout">
+      <div>
+        <div class="nav-hero-label">${label}</div>
+        <div class="nav-hero-value">${fmtCurrency(latest.nav)}</div>
+        <div class="nav-chg">${recent}</div>
+        <div class="nav-chg">${windowLine}</div>
+        <div class="nav-hero-sub">${sub}</div>
+      </div>
+      <div>
+        <div class="nav-chart-wrap"><canvas id="navChart" aria-label="NAV per share history"></canvas></div>
+        ${daily ? '<div class="nav-key"><span><i class="ln"></i>Daily NAV</span><span><i class="dt"></i>Quarter-end NAV</span></div>' : ''}
+      </div>
+    </div>
+    <div class="nav-table-wrap">
+      <table class="nav-table" aria-label="NAV per share by quarter-end">
+        <thead><tr><th>Quarter end</th>${q.map(p => `<th>${p.label}</th>`).join('')}</tr></thead>
+        <tbody>
+          <tr><td>NAV / share</td>${q.map(p => `<td>${fmtCurrency(p.nav)}</td>`).join('')}</tr>
+          <tr><td>QoQ change</td>${q.map(p => `<td>${fmtNavPct(p.changePct)}</td>`).join('')}</tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="nav-source">${source}</div>
+  </div>`;
+}
+
+function renderNavChart(nav) {
+  if (navChartInst) { navChartInst.destroy(); navChartInst = null; }
+  const canvas = document.getElementById('navChart');
+  if (!canvas || !nav || !Array.isArray(nav.quarterEnd) || nav.quarterEnd.length < 2) return;
+
+  const ACCENT = '#1f5c45';
+  const t = iso => new Date(iso + 'T12:00:00Z').getTime();
+  const q = nav.quarterEnd.map(p => ({ x: t(p.date), y: p.nav, label: p.label }));
+  const daily = nav.frequency === 'daily' && Array.isArray(nav.daily) && nav.daily.length
+    ? nav.daily.map(p => ({ x: t(p.date), y: p.nav })) : null;
+  const line = daily || q;
+  const ys = line.map(p => p.y);
+  const lo = Math.min(...ys), hi = Math.max(...ys), pad = Math.max((hi - lo) * 0.15, hi * 0.01);
+  const base = q[0].y;
+
+  // Selective direct labels: first quarter-end and the latest value.
+  const endLabels = {
+    id: 'navEndLabels',
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      const lineMeta = chart.getDatasetMeta(0).data, qMeta = chart.getDatasetMeta(daily ? 1 : 0).data;
+      if (!lineMeta.length || !qMeta.length) return;
+      ctx.save();
+      ctx.font = "600 12px 'Source Sans 3', sans-serif";
+      ctx.fillStyle = '#1b1f1c';
+      ctx.textAlign = 'left';
+      ctx.fillText('$' + q[0].y.toFixed(2), qMeta[0].x + 8, qMeta[0].y - 10);
+      const last = lineMeta[lineMeta.length - 1];
+      ctx.textAlign = 'right';
+      ctx.fillText('$' + line[line.length - 1].y.toFixed(2), last.x - 2, last.y - 12);
+      ctx.restore();
+    },
+  };
+  const crosshair = {
+    id: 'navCrosshair',
+    afterDraw(chart) {
+      const a = chart.tooltip && chart.tooltip.getActiveElements();
+      if (!a || !a.length) return;
+      const x = a[0].element.x, { top, bottom } = chart.chartArea, ctx = chart.ctx;
+      ctx.save(); ctx.strokeStyle = '#c9ccc8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.restore();
+    },
+  };
+
+  const datasets = [{
+    label: daily ? 'Daily NAV' : 'NAV / share', data: line,
+    borderColor: ACCENT, borderWidth: 2, tension: 0,
+    backgroundColor: 'rgba(31,92,69,0.08)', fill: 'start',
+    pointRadius: daily ? 0 : 4, pointHoverRadius: daily ? 4 : 6, pointHitRadius: daily ? 4 : 18,
+    pointBackgroundColor: ACCENT, pointHoverBackgroundColor: ACCENT,
+    pointBorderColor: '#fff', pointBorderWidth: 2,
+  }];
+  if (daily) datasets.push({
+    label: 'Quarter-end NAV', data: q, showLine: false,
+    pointRadius: 4.5, pointHoverRadius: 6, pointBackgroundColor: ACCENT,
+    pointBorderColor: '#fff', pointBorderWidth: 2,
+  });
+
+  navChartInst = new Chart(canvas, {
+    type: 'line',
+    data: { datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      layout: { padding: { top: 16, right: 8, left: 4 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1b1f1c', displayColors: false, padding: 10,
+          filter: item => item.datasetIndex === 0,
+          callbacks: {
+            title: items => daily ? fmtNavDate(new Date(items[0].parsed.x).toISOString().slice(0, 10))
+                                  : q[items[0].dataIndex].label,
+            label: c => {
+              const v = c.parsed.y, i = c.dataIndex;
+              const lines = [`NAV/share  $${v.toFixed(2)}`];
+              if (daily) {
+                const chg = (v / base - 1) * 100;
+                lines.push(`Since ${fmtNavDate(nav.quarterEnd[0].date)}  ${chg > 0 ? '+' : ''}${chg.toFixed(1)}%`);
+              } else if (i > 0) {
+                const chg = (v / q[i - 1].y - 1) * 100;
+                lines.push(`QoQ  ${chg > 0 ? '+' : ''}${chg.toFixed(1)}%`);
+              }
+              return lines;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          type: 'linear', min: q[0].x, max: line[line.length - 1].x,
+          grid: { display: false }, border: { color: '#e2e4e1' },
+          afterBuildTicks: axis => { axis.ticks = q.map(p => ({ value: p.x })); },
+          ticks: { color: '#6b726c', font: { size: 11 }, autoSkip: false, maxRotation: 0,
+                   callback: v => (q.find(p => p.x === v) || {}).label || '' },
+        },
+        y: {
+          suggestedMin: lo - pad, suggestedMax: hi + pad,
+          grid: { color: '#eeefed' }, border: { display: false },
+          ticks: { color: '#6b726c', font: { size: 11 }, maxTicksLimit: 6,
+                   callback: v => '$' + Number(v).toFixed(2) },
+        },
+      },
+    },
+    plugins: [endLabels, crosshair],
   });
 }
 
