@@ -38,6 +38,7 @@ from api.bdc_value_map import (
 )
 from api.market_data import get_market_data_provider
 from api.nav_history import get_nav_history, is_stale as is_nav_stale
+from api.site_auth import register_site_auth
 
 # ─── APP ───────────────────────────────────────────────────────────────────────
 
@@ -3277,6 +3278,11 @@ async def refresh_bdc_value_map_market(
         "note": "Updated market-driven fields only; CreditPulse Scores and filing-derived metrics were not recomputed.",
     }
 
+
+# ─── SITE SIGN-IN ──────────────────────────────────────────────────────────────
+# Registered last: it adds a catch-all page route that must match after every
+# API route above.
+register_site_auth(app)
 
 # ─── VERCEL HANDLER ────────────────────────────────────────────────────────────
 

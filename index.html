@@ -82,6 +82,7 @@
   }
   .nav-link:hover { color: var(--text); background: var(--bg); }
   .nav-link.active { color: var(--accent); border-color: transparent; background: var(--accent-soft); }
+  .nav-signout { font-weight: 500; margin-left: 6px; }
 
   /* ── SEARCH ── */
   .search-wrap {
@@ -669,6 +670,7 @@
     .header-sub { flex-basis: 100%; margin-left: 0; }
     .top-nav { order: 2; margin-left: 0; width: 100%; }
     .nav-link { flex: 1; text-align: center; }
+    .nav-signout { flex: 0 0 auto; margin-left: 0; }
     .search-wrap { margin-top: 34px; }
     .search-row { flex-direction: column; }
     #results, #valueMapPage { padding: 0 16px; margin-top: 28px; }
@@ -699,6 +701,7 @@
   <nav class="top-nav" aria-label="Primary">
     <a class="nav-link" id="navAnalyze" href="/">Analyze a Fund</a>
     <a class="nav-link" id="navValueMap" href="/bdc-value-map">BDC Value Map</a>
+    <a class="nav-link nav-signout no-print" href="/logout" title="Sign out of CreditPulse">Sign out</a>
   </nav>
 </header>
 
@@ -761,6 +764,11 @@ function apiRouteMissingMessage(pathname) {
 
 async function fetchJson(url, options = {}, allowLocalFallback = true) {
   const res = await fetch(url, options);
+  if (res.status === 401 && API_ORIGIN === '') {
+    // Session expired or password changed: back to sign-in, then return here.
+    window.location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+    throw new Error('Sign-in required');
+  }
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   const body = await res.text();
   const parsedUrl = new URL(url, window.location.href);
