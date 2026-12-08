@@ -4,11 +4,7 @@
     {
       "src": "api/analyze.py",
       "use": "@vercel/python",
-      "config": { "maxLambdaSize": "15mb" }
-    },
-    {
-      "src": "index.html",
-      "use": "@vercel/static"
+      "config": { "maxLambdaSize": "15mb", "includeFiles": ["index.html"] }
     },
     {
       "src": "favicon.ico",
@@ -81,7 +77,7 @@
     { "src": "/safari-pinned-tab.svg", "dest": "/safari-pinned-tab.svg" },
     { "src": "/browserconfig.xml", "dest": "/browserconfig.xml" },
     { "src": "/site.webmanifest", "dest": "/site.webmanifest" },
-    { "src": "/(.*)",         "dest": "/index.html"     }
+    { "src": "/(.*)",         "dest": "/api/analyze.py" }
   ],
   "env": {
     "PYTHONPATH": "."
