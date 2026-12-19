@@ -1,5 +1,6 @@
 import { anim, SPR, reduce, countUp, coinBurst, confetti, fireBill, addEmitter, ditherSwap, ditherBand, INKS } from './fx.js';
 import { cardHTML, newCard, mountStudio, bindTilt, stickerSVG, STICKERS } from './card.js';
+import { treeSVG } from './tree.js';
 
 {
 /* ================= utilities ================= */
@@ -105,38 +106,6 @@ function left(t) {
 }
 
 /* ================= tree drawing ================= */
-function treeSVG(t, { big = false, grow = false } = {}) {
-  const W = big ? 520 : 240, H = big ? 360 : 190, n = t.branches.length, T = total(t);
-  const cx = W / 2, ground = H - 12, fork = H * .6;
-  const tw = (big ? 15 : 8) + Math.min(big ? 9 : 5, Math.log10(T + 10) * 1.6);
-  const order = t.branches.map((b, i) => ({ b, i, sh: share(t, b) })).sort((a, c) => a.sh - c.sh);
-  let br = '', lf = '';
-  for (const { b, i, sh } of order) {
-    const a = (n === 1 ? 0 : -60 + 120 * i / (n - 1)) * Math.PI / 180;
-    const len = H * (big ? .2 : .19) + H * .24 * Math.sqrt(sh);
-    const ex = cx + Math.sin(a) * len * 1.4, ey = fork - Math.cos(a) * len * .95 - H * .05;
-    const qx = cx + Math.sin(a) * len * .2 + 1, qy = fork - len * .55;
-    const sw = Math.max(2.5, tw * (.3 + sh * .75));
-    br += `<path class="br" pathLength="1" style="--i:${i}" d="M${cx} ${fork + 4} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="#8d6a4f" stroke-width="${sw.toFixed(1)}"/>`;
-    const r = (big ? 15 : 8) + (big ? 44 : 23) * Math.sqrt(sh);
-    const lose = t.status === 'resolved' && t.winner !== b.id;
-    lf += `<g class="leafs${lose ? ' lose' : ''}" style="--i:${i}">
-      <circle cx="${(ex - r * .62).toFixed(1)}" cy="${(ey + r * .28).toFixed(1)}" r="${(r * .62).toFixed(1)}" fill="${b.color}" opacity=".82"/>
-      <circle cx="${(ex + r * .62).toFixed(1)}" cy="${(ey + r * .22).toFixed(1)}" r="${(r * .58).toFixed(1)}" fill="${b.color}" opacity=".82"/>
-      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${r.toFixed(1)}" fill="${b.color}"/>
-      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${(r - 1).toFixed(1)}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>
-      <ellipse cx="${(ex - r * .32).toFixed(1)}" cy="${(ey - r * .38).toFixed(1)}" rx="${(r * .32).toFixed(1)}" ry="${(r * .2).toFixed(1)}" fill="#fff" opacity=".6" transform="rotate(-30 ${(ex - r * .32).toFixed(1)} ${(ey - r * .38).toFixed(1)})"/>
-      ${big && r > 26 ? `<text x="${ex.toFixed(1)}" y="${(ey + 6).toFixed(1)}" text-anchor="middle" font-size="${Math.min(22, r * .5).toFixed(0)}">${Math.round(sh * 100)}%</text>` : ''}
-    </g>`;
-  }
-  const label = `${esc(t.title)}: ${t.branches.map(b => `${esc(b.label)} ${Math.round(share(t, b) * 100)}%`).join(', ')}`;
-  return `<svg class="tree${grow && !reduce ? ' grow' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
-    <ellipse cx="${cx}" cy="${ground + 3}" rx="${W * .26}" ry="${big ? 9 : 5}" fill="rgba(12,40,28,.08)"/>
-    <path class="trunk" pathLength="1" d="M${cx - 1} ${ground} C${cx + 2} ${ground - (ground - fork) * .4} ${cx - 2} ${fork + 20} ${cx} ${fork + 4}" stroke="#7a5a43" stroke-width="${tw.toFixed(1)}"/>
-    ${br}${lf}
-  </svg>`;
-}
-
 /* ================= shared fragments ================= */
 const tagLive = t => isOpen(t) ? `<span class="tag live">${esc(t.cat)}</span>` : t.status === 'resolved' ? `<span class="badge-res">Settled</span>` : `<span class="tag">${esc(t.cat)}</span>`;
 function oddsRows(t, max = 3) {
@@ -149,7 +118,7 @@ function oddsRows(t, max = 3) {
 }
 function treeCard(t, grow = true) {
   const soon = isOpen(t) && t.closesAt - now() < HR;
-  return `<a class="tcard glass" href="#tree-${t.id}" data-tree="${t.id}">
+  return `<a class="tcard surface" href="#tree-${t.id}" data-tree="${t.id}">
     <div class="top-row">${tagLive(t)}<span class="time${soon ? ' soon' : ''}" data-left="${t.id}">${left(t)}</span></div>
     <div class="art">${treeSVG(t, { grow })}</div>
     <h3>${esc(t.title)}</h3>
@@ -174,7 +143,7 @@ function feedItem(a, fresh) {
 /* ================= toasts, sheet ================= */
 function toast(title, sub = '', icon = DEW()) {
   const el = document.createElement('div');
-  el.className = 'toast glass';
+  el.className = 'toast surface';
   el.innerHTML = `${icon}<div>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>`;
   $('#toasts').appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, 3600);
@@ -183,7 +152,7 @@ let sheetLock = false, lastFocus = null;
 function openSheet(html, { wide = false } = {}) {
   lastFocus = document.activeElement;
   const sh = $('#sheet'), p = $('#panel');
-  p.className = 'panel glass' + (wide ? ' wide' : '');
+  p.className = 'panel surface' + (wide ? ' wide' : '');
   p.innerHTML = `<button class="iconbtn x" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>${html}`;
   sh.hidden = false;
   document.body.style.overflow = 'hidden';
@@ -213,7 +182,7 @@ function setBalance(v) {
 }
 function navRight() {
   $('#navRight').innerHTML = S.card
-    ? `<a class="bal glass" id="balPill" href="#wallet" aria-label="Your Dew balance">${DEW()}<b class="num" data-bal>${fmt(S.balance)}</b></a>`
+    ? `<a class="bal surface" id="balPill" href="#wallet" aria-label="Your Dew balance">${DEW()}<b class="num" data-bal>${fmt(S.balance)}</b></a>`
     : `<button class="btn sm" data-start>Get started</button>`;
 }
 document.addEventListener('click', e => {
@@ -275,16 +244,16 @@ function viewHome() {
       </div>
       <p class="holdhint"><span class="key">Hold</span> anywhere up here to make it rain · <button class="linkish" id="custBl">Customize blaster</button></p>
     </div>
-    <div class="blpanel glass" id="blpanel" hidden></div>
+    <div class="blpanel surface" id="blpanel" hidden></div>
   </section>
 
   <section class="section">
     <h2>Three moves, one forest</h2>
     <p class="lead">Every question is a tree. Every possible answer is a branch. The more Dew a branch holds, the thicker it grows.</p>
     <div class="steps">
-      <div class="step glass"><div class="art">${treeSVG(makeTree({ title: 'demo', cat: '', branches: ['a', 'b'], pools: [50, 50], closesIn: HR }), { grow: true })}</div><h3>Plant</h3><p>Anyone can plant a tree. Ask a question, add two to five branches and pick when it closes.</p></div>
-      <div class="step glass"><div class="art bets-art">${[18, 26, 14, 22, 30].map((s, i) => `<i style="--s:${s}px;--d:${i * .18}s"></i>`).join('')}</div><h3>Bet</h3><p>Back a branch with Dew. Odds move live as the crowd piles in, and winners split the whole pool.</p></div>
-      <div class="step glass"><div class="art">${stickerSVG('sparkle').replace('<svg', '<svg width="84" height="84"')}</div><h3>Harvest</h3><p>Cash your Dew out for pretend rewards: badges, themes, vouchers and one very golden acorn.</p></div>
+      <div class="step surface"><div class="art">${treeSVG(makeTree({ title: 'demo', cat: '', branches: ['a', 'b'], pools: [50, 50], closesIn: HR }), { grow: true })}</div><h3>Plant</h3><p>Anyone can plant a tree. Ask a question, add two to five branches and pick when it closes.</p></div>
+      <div class="step surface"><div class="art bets-art">${[18, 26, 14, 22, 30].map((s, i) => `<i style="--s:${s}px;--d:${i * .18}s"></i>`).join('')}</div><h3>Bet</h3><p>Back a branch with Dew. Odds move live as the crowd piles in, and winners split the whole pool.</p></div>
+      <div class="step surface"><div class="art">${stickerSVG('sparkle').replace('<svg', '<svg width="84" height="84"')}</div><h3>Harvest</h3><p>Cash your Dew out for pretend rewards: badges, themes, vouchers and one very golden acorn.</p></div>
     </div>
   </section>
 
@@ -293,12 +262,12 @@ function viewHome() {
     <p class="lead"><span class="num">${fmt(T)}</span> Dew is riding on ${S.trees.filter(isOpen).length} open trees.</p>
     <div class="split">
       <div class="grid g2">${hot.map(t => treeCard(t)).join('')}</div>
-      <div class="feed glass"><div class="feedhead"><span class="tag live">Live</span><span class="muted">Crowd bets</span></div><ol id="feed">${S.activity.slice(0, 6).map(a => feedItem(a)).join('')}</ol></div>
+      <div class="feed surface"><div class="feedhead"><span class="tag live">Live</span><span class="muted">Crowd bets</span></div><ol id="feed">${S.activity.slice(0, 6).map(a => feedItem(a)).join('')}</ol></div>
     </div>
     <p class="sample">The crowd here is simulated so the forest feels alive.</p>
   </section>
 
-  <section class="cta glass">
+  <section class="cta surface">
     <canvas class="dband" id="dband" aria-hidden="true"></canvas>
     <div>
       <h2>Your card. Your stickers. Your CVV.</h2>
@@ -314,7 +283,7 @@ function viewHome() {
     <div class="grid">${REWARDS.slice(0, 3).map(rewardCard).join('')}</div>
   </section>
 
-  <footer class="foot"><span>Canopy · play money only, no real-world value</span><span>Made with Dew and liquid glass</span></footer>`;
+  <footer class="foot"><span>Canopy · play money only, no real-world value</span><span>Made with Dew</span></footer>`;
   bindHero();
   ditherBand($('#dband'));
   $$('.cardwrap', $('#view')).forEach(bindTilt);
@@ -438,7 +407,7 @@ function viewForest() {
   const cats = ['All', 'Mine', 'Closing soon', ...CATS.filter(c => S.trees.some(t => t.cat === c))];
   $('#view').innerHTML = `
     <div class="head"><div><h1>The forest</h1><p>Every tree is a question. Tap one to see its branches and back the one you believe in.</p></div><a class="btn" href="#plant"><svg><use href="#i-plant"/></svg>Plant a tree</a></div>
-    <div class="toolbar glass">
+    <div class="toolbar surface">
       <label class="search"><svg><use href="#i-search"/></svg><input class="in" id="fq" placeholder="Search trees" value="${esc(forestUI.q)}" autocomplete="off" aria-label="Search trees"></label>
       <div class="chips" id="fcats">${cats.map(c => `<button class="chip" data-cat="${esc(c)}" aria-pressed="${forestUI.cat === c}">${esc(c)}</button>`).join('')}</div>
       <select class="in" id="fsort" aria-label="Sort trees">${[['hot', 'Biggest pool'], ['soon', 'Closing soon'], ['new', 'Newest'], ['settled', 'Settled']].map(([v, l]) => `<option value="${v}"${forestUI.sort === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
@@ -464,7 +433,7 @@ function drawForest(grow = false) {
   const sorters = { hot: (a, b) => total(b) - total(a), soon: (a, b) => a.closesAt - b.closesAt, new: (a, b) => b.createdAt - a.createdAt, settled: (a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0) };
   list.sort(sorters[forestUI.sort]);
   $('#fgrid').innerHTML = list.length ? list.map(t => treeCard(t, grow)).join('')
-    : `<div class="empty glass" style="grid-column:1/-1"><h3>No trees here yet</h3><p>Try another filter, or be the first to plant one.</p><p style="margin-top:16px"><a class="btn" href="#plant">Plant a tree</a></p></div>`;
+    : `<div class="empty surface" style="grid-column:1/-1"><h3>No trees here yet</h3><p>Try another filter, or be the first to plant one.</p><p style="margin-top:16px"><a class="btn" href="#plant">Plant a tree</a></p></div>`;
 }
 
 /* ================= TREE DETAIL ================= */
@@ -476,7 +445,7 @@ function viewTree(id) {
   $('#view').innerHTML = `
     <a class="backlink" href="#forest">← Forest</a>
     <div class="detail">
-      <div class="main glass">
+      <div class="main surface">
         <div class="top-row" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">${tagLive(t)}<span class="time" data-left="${t.id}">${left(t)}</span></div>
         <h1>${esc(t.title)}</h1>
         ${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ''}
@@ -485,7 +454,7 @@ function viewTree(id) {
         <div class="branches" id="blines"></div>
         <div class="chart"><h3>Odds over time</h3><svg id="chart" role="img" aria-label="Share of the pool for each branch over time"></svg></div>
       </div>
-      <aside class="slip glass" id="slip"></aside>
+      <aside class="slip surface" id="slip"></aside>
     </div>`;
   refreshDetail(t, true);
   const ro = new ResizeObserver(() => drawChart(t));
@@ -640,7 +609,7 @@ function viewPlant() {
   $('#view').innerHTML = `
     <div class="head"><div><h1>Plant a tree</h1><p>Anyone can plant one. Ask something with a clear answer, give it branches, and let the forest decide.</p></div></div>
     <div class="plant">
-      <form class="glass" id="pform" novalidate>
+      <form class="surface" id="pform" novalidate>
         <label class="f">Your question<input class="in" id="p-title" maxlength="90" placeholder="Will the office fern survive December?" value="${esc(draft.title)}" autocomplete="off"></label>
         <label class="f">Details <span class="muted" style="font-weight:450">optional</span><textarea class="in" id="p-desc" maxlength="240" placeholder="How will the result be decided?">${esc(draft.desc)}</textarea></label>
         <div class="two">
@@ -732,7 +701,7 @@ const REWARDS = [
   { id: 'coffee', name: 'Coffee voucher', cost: 900, kind: 'Voucher', art: 'cup', bg: 'linear-gradient(135deg,#d9a877,#8d5a35)', blurb: 'One pretend flat white. Show the code to no one.' },
   { id: 'sapling', name: 'Plant a sapling', cost: 1200, kind: 'Impact', art: 'sapling', bg: 'linear-gradient(135deg,#e6ffd0,#a7e98c)', blurb: 'A make-believe sapling, planted in a make-believe park.' },
   { id: 'ring', name: 'Dewdrop avatar ring', cost: 500, kind: 'Badge', art: 'ring', bg: 'linear-gradient(135deg,#e3f5ff,#9fd4ff)', blurb: 'A glossy ring around your initial everywhere it shows.' },
-  { id: 'sunset', name: 'Golden hour theme', cost: 600, kind: 'Theme', art: 'sun', bg: 'linear-gradient(135deg,#ffe9a6,#ffb3b3)', blurb: 'Peach and gold blobs behind every pane of glass.', sky: 'sunset' },
+  { id: 'sunset', name: 'Golden hour theme', cost: 600, kind: 'Theme', art: 'sun', bg: 'linear-gradient(135deg,#ffe9a6,#ffb3b3)', blurb: 'Peach and gold light behind every panel.', sky: 'sunset' },
   { id: 'mint', name: 'Mint frost theme', cost: 450, kind: 'Theme', art: 'clover', bg: 'linear-gradient(135deg,#d4ffb0,#b0fff4)', blurb: 'Cool greens for a calmer forest.', sky: 'mint' },
   { id: 'gift', name: '$25 gift card', cost: 3000, kind: 'Gift card', art: 'gift', bg: 'linear-gradient(135deg,#2b3a32,#0c1a13)', blurb: 'Demo only. The code looks very convincing and buys nothing.' },
   { id: 'hoodie', name: 'Canopy hoodie', cost: 5000, kind: 'Merch', art: 'hoodie', bg: 'linear-gradient(135deg,#7be3b8,#14b46c)', blurb: 'Imaginary heavyweight cotton in forest green.' },
@@ -745,14 +714,14 @@ function rewardCard(r) {
   if (r.sky && own) action = S.sky === r.sky ? `<button class="chip" data-equip="default">Unequip</button>` : `<button class="chip" data-equip="${r.sky}">Equip</button>`;
   else if (own && !repeat) action = `<span class="owned">✓ Owned</span>`;
   else action = `<button class="btn sm" data-redeem="${r.id}">${S.card && S.balance < r.cost ? `Need ${fmt(r.cost - S.balance)}` : 'Redeem'}</button>`;
-  return `<div class="reward glass"><div class="pic" style="background:${r.bg}">${artSVG(r.art)}</div><span class="tag" style="justify-self:start;width:max-content">${r.kind}</span><h3>${esc(r.name)}</h3><p>${esc(r.blurb)}</p><div class="buy"><span class="price num">${DEW()}${fmt(r.cost)}</span>${action}</div></div>`;
+  return `<div class="reward surface"><div class="pic" style="background:${r.bg}">${artSVG(r.art)}</div><span class="tag" style="justify-self:start;width:max-content">${r.kind}</span><h3>${esc(r.name)}</h3><p>${esc(r.blurb)}</p><div class="buy"><span class="price num">${DEW()}${fmt(r.cost)}</span>${action}</div></div>`;
 }
 function viewHarvest() {
   const next = REWARDS.filter(r => !owns(r.id) && r.cost > S.balance).sort((a, b) => a.cost - b.cost)[0];
   const pct = next ? Math.min(100, S.balance / next.cost * 100) : 100;
   $('#view').innerHTML = `
     <div class="head"><div><h1>The Harvest</h1><p>Cash out your Dew. Every reward is fake: the codes are real-looking and redeem nothing.</p></div></div>
-    <div class="prog glass">
+    <div class="prog surface">
       <div class="big num">${DEW()}<span data-bal>${fmt(S.balance)}</span></div>
       <div><div class="fine" style="margin-bottom:6px">${next ? `${fmt(Math.max(0, next.cost - S.balance))} Dew to ${esc(next.name)}` : 'You can afford everything here. Show-off.'}</div><div class="track"><i style="width:${pct}%"></i></div></div>
       ${S.card ? `<a class="btn ghost sm" href="#forest">Earn more</a>` : `<button class="btn sm" data-start>Get 1,000 Dew</button>`}
@@ -801,8 +770,8 @@ function viewWallet() {
   if (!S.card) {
     $('#view').innerHTML = `
       <div class="head"><div><h1>Your card</h1><p>You don't have a Canopy card yet. It's free, holds 1,000 Dew to start, and you design it.</p></div></div>
-      <div class="wallet"><div class="hold glass">${cardHTML({ ...newCard('Your name'), number: '0420 •••• •••• ••••', stickers: [{ id: 'q', k: 'sparkle', x: 74, y: 34, r: 10, s: .9 }] })}<button class="btn" data-start>Get started</button></div>
-      <div class="panelbox glass"><h2>What you get</h2>${perks()}</div></div>`;
+      <div class="wallet"><div class="hold surface">${cardHTML({ ...newCard('Your name'), number: '0420 •••• •••• ••••', stickers: [{ id: 'q', k: 'sparkle', x: 74, y: 34, r: 10, s: .9 }] })}<button class="btn" data-start>Get started</button></div>
+      <div class="panelbox surface"><h2>What you get</h2>${perks()}</div></div>`;
     bindTilt($('.cardwrap'));
     return;
   }
@@ -817,7 +786,7 @@ function viewWallet() {
   $('#view').innerHTML = `
     <div class="head"><div><h1>Your card</h1><p>Tap the card to flip it. Your Dew lives here.</p></div><div class="row"><button class="btn ghost" id="custom">Customize card</button></div></div>
     <div class="wallet">
-      <div class="hold glass">
+      <div class="hold surface">
         <div id="wcard">${cardHTML(S.card, { id: 'myCard', balance: S.balance })}</div>
         <div class="kpis">
           <div class="kpi"><b class="num" data-bal>${fmt(S.balance)}</b><span>Dew on card</span></div>
@@ -832,10 +801,10 @@ function viewWallet() {
         ${S.balance < 25 && !open.length ? `<div class="drip"><div><b>Running dry?</b><br><span class="fine">Take a one-time refill of 300 Dew.</span></div><button class="btn sm" id="refill">Refill</button></div>` : ''}
       </div>
       <div style="display:grid;gap:18px">
-        <div class="panelbox glass"><h2>Open bets</h2>${open.length ? open.map(b => betRow(b)).join('') : `<p class="muted">Nothing riding right now. <a href="#forest" style="color:var(--leaf2);font-weight:600">Find a tree</a></p>`}</div>
-        <div class="panelbox glass"><h2>Leaderboard</h2><ol class="lb">${board.map((x, i) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${i + 1}</span>${av(x.n)}<span>${esc(x.n)}${x.me ? ' (you)' : ''}${x.me && owns('leaf') ? ' ' + artSVG('leaf', 'mini-badge') : ''}</span><b class="num">${fmt(x.v)}</b></li>`).join('')}</ol></div>
-        ${settled.length ? `<div class="panelbox glass"><h2>History</h2>${settled.slice().reverse().slice(0, 8).map(b => betRow(b)).join('')}</div>` : ''}
-        <div class="panelbox glass"><h2>Start over</h2><p class="muted">Wipe your card, bets and trees from this browser.</p><button class="btn ghost sm" id="reset" style="justify-self:start">Reset demo</button></div>
+        <div class="panelbox surface"><h2>Open bets</h2>${open.length ? open.map(b => betRow(b)).join('') : `<p class="muted">Nothing riding right now. <a href="#forest" style="color:var(--leaf2);font-weight:600">Find a tree</a></p>`}</div>
+        <div class="panelbox surface"><h2>Leaderboard</h2><ol class="lb">${board.map((x, i) => `<li class="${x.me ? 'me' : ''}"><span class="rk">${i + 1}</span>${av(x.n)}<span>${esc(x.n)}${x.me ? ' (you)' : ''}${x.me && owns('leaf') ? ' ' + artSVG('leaf', 'mini-badge') : ''}</span><b class="num">${fmt(x.v)}</b></li>`).join('')}</ol></div>
+        ${settled.length ? `<div class="panelbox surface"><h2>History</h2>${settled.slice().reverse().slice(0, 8).map(b => betRow(b)).join('')}</div>` : ''}
+        <div class="panelbox surface"><h2>Start over</h2><p class="muted">Wipe your card, bets and trees from this browser.</p><button class="btn ghost sm" id="reset" style="justify-self:start">Reset demo</button></div>
       </div>
     </div>`;
   const wrap = $('#wcard .cardwrap');
@@ -973,14 +942,6 @@ function tick() {
   }
 }
 
-/* ================= glass highlight follows the pointer ================= */
-document.addEventListener('pointermove', e => {
-  const g = e.target.closest?.('.glass');
-  if (!g) return;
-  const r = g.getBoundingClientRect();
-  g.style.setProperty('--mx', e.clientX - r.left + 'px');
-  g.style.setProperty('--my', e.clientY - r.top + 'px');
-}, { passive: true });
 
 /* ================= boot ================= */
 S = load();
