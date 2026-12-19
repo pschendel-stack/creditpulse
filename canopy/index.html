@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Canopy</title>
+<meta name="description" content="Canopy is a play-money prediction playground. Plant a tree, branch the outcomes, bet Dew on what happens and harvest pretend rewards.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <defs>
+    <radialGradient id="g-dew" cx="36%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#f2fdff"/>
+      <stop offset=".32" stop-color="#8fe0ff"/>
+      <stop offset=".78" stop-color="#1f9cf2"/>
+      <stop offset="1" stop-color="#0a64c8"/>
+    </radialGradient>
+    <linearGradient id="g-bark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6d4c37"/>
+      <stop offset=".55" stop-color="#9b7353"/>
+      <stop offset="1" stop-color="#6d4c37"/>
+    </linearGradient>
+    <linearGradient id="g-trunk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5a3c2a"/>
+      <stop offset=".38" stop-color="#8a6247"/>
+      <stop offset=".55" stop-color="#a27757"/>
+      <stop offset=".85" stop-color="#6b4833"/>
+      <stop offset="1" stop-color="#4c3223"/>
+    </linearGradient>
+    <linearGradient id="g-mound" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a6dfb3"/>
+      <stop offset="1" stop-color="#dcf3e1"/>
+    </linearGradient>
+    <symbol id="dew" viewBox="0 0 24 24">
+      <path d="M12 2.2c3.7 4.7 7.2 8.8 7.2 12.6a7.2 7.2 0 0 1-14.4 0c0-3.8 3.5-7.9 7.2-12.6Z" fill="url(#g-dew)"/>
+      <path d="M8.8 13.6c0-1.7 1-3.5 2.3-5" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none" opacity=".9"/>
+      <ellipse cx="14.8" cy="17.4" rx="1.4" ry=".8" fill="#fff" opacity=".55"/>
+    </symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-forest" viewBox="0 0 24 24"><path d="M12 21v-6m0 0-3.5-3M12 15l3-2.6M12 3a5.5 5.5 0 0 0-5.3 7A4.5 4.5 0 0 0 9 18.5h6a4.5 4.5 0 0 0 2.3-8.5A5.5 5.5 0 0 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plant" viewBox="0 0 24 24"><path d="M12 21V11m0 0C12 7 9 5 5 5c0 4 3 6 7 6Zm0 0c0-3.5 2.5-6 6.5-6 0 3.8-2.6 6-6.5 6ZM7 21h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 10h16v3H4zM5 13h14v7H5zM12 10v10M12 10c-1.5-3-5.5-4-5.5-1.5S10 10 12 10Zm0 0c1.5-3 5.5-4 5.5-1.5S14 10 12 10Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="sky" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+
+<header class="top">
+  <nav class="nav surface" aria-label="Main">
+    <a class="brand" href="#home" aria-label="Canopy home">
+      <svg viewBox="0 0 24 24" width="28" height="28"><use href="#dew"/></svg>
+      <span>Canopy</span>
+    </a>
+    <div class="tabs" id="tabs">
+      <span class="lens" id="lens" aria-hidden="true"></span>
+      <a href="#home" data-tab="home">Home</a>
+      <a href="#forest" data-tab="forest">Forest</a>
+      <a href="#plant" data-tab="plant">Plant</a>
+      <a href="#harvest" data-tab="harvest">Harvest</a>
+      <a href="#wallet" data-tab="wallet">Card</a>
+    </div>
+    <div id="navRight"></div>
+  </nav>
+</header>
+
+<main id="view" tabindex="-1"></main>
+
+<nav class="dock surface" id="dock" aria-label="Sections">
+  <span class="lens" id="dockLens" aria-hidden="true"></span>
+  <a href="#home" data-tab="home"><svg><use href="#i-home"/></svg><span>Home</span></a>
+  <a href="#forest" data-tab="forest"><svg><use href="#i-forest"/></svg><span>Forest</span></a>
+  <a href="#plant" data-tab="plant"><svg><use href="#i-plant"/></svg><span>Plant</span></a>
+  <a href="#harvest" data-tab="harvest"><svg><use href="#i-gift"/></svg><span>Harvest</span></a>
+  <a href="#wallet" data-tab="wallet"><svg><use href="#i-card"/></svg><span>Card</span></a>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel surface" role="dialog" aria-modal="true" id="panel"></div>
+</div>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<noscript><p class="noscript">Canopy needs JavaScript to grow.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
